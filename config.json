@@ -1,0 +1,13 @@
+{
+  "name": "VisionSort",
+  "title": "Classify a waste silhouette",
+  "fields": [
+    "Upload a white-background image"
+  ],
+  "sample": [
+    ""
+  ],
+  "unit": "",
+  "source": "Synthetic teaching examples only. Metrics do not measure real-world performance. Trained on drawings of bottles, boxes and cans. Use the included PNG examples, not photographs.",
+  "kind": "image"
+}

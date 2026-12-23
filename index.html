@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local studio</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f4ed;color:#172e2c;margin:0;font:16px/1.55 system-ui}main{width:min(1080px,93%);margin:4vh auto}header,article{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding:16px 0;border-bottom:1px solid #bbc6be}b{font-size:23px;letter-spacing:-1px}small{letter-spacing:2px;font-weight:700;font-size:11px}h1{font-size:clamp(30px,5vw,54px);line-height:1.08;letter-spacing:-.05em;max-width:810px}section{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}form,aside,footer{padding:clamp(16px,3vw,32px);border-radius:20px;background:white}aside{background:#103d37;color:white}label{display:block;font-weight:600;font-size:14px;margin-bottom:16px}textarea,input,select,button{color:inherit;font:inherit;padding:12px;border:1px solid #bacbc2;border-radius:10px;background:white;max-width:100%}textarea,input{width:100%;display:block;margin-top:6px}button{cursor:pointer;font-weight:700;background:#c6f475;border:0;color:#123c34}button:hover{background:#ade551}output{display:block;font-size:30px;letter-spacing:-1px;line-height:1.25;margin:26px 0;color:#d3ff95}footer{margin-top:20px}article{border-top:1px solid #dce3de;padding:14px 0;flex-wrap:wrap}article span{flex:1;min-width:120px}p,span{overflow-wrap:anywhere}#source{font-size:14px;color:#516964}#reset{background:#edf0ea} @media(max-width:690px){section{grid-template-columns:1fr}article select{width:100%}}
+</style>
+<main><header><b id="brand"></b><small>● LOCAL MODEL</small></header><h1></h1>
+<section><form><div id="fields"></div><button id="go">Predict →</button></form>
+<aside><small>RESULT</small><output aria-live="polite">Ready for input</output><div id="notes"></div><hr><p id="metric"></p></aside></section>
+<footer hidden><header><b id="board"></b><button id="reset">Clear records</button></header><div id="records"></div></footer><p id="source"></p></main>
+<script type="module">
+const $=s=>document.querySelector(s), create=(s,t)=>{const e=document.createElement(s);e.textContent=t;return e};
+const c=await (await fetch('/config')).json(), n=c.name;
+document.title=$('#brand').textContent=n;$('h1').textContent=c.title;$('#source').textContent=c.source;$('#metric').textContent=c.metrics;
+const options={FinTrack:['Expense ledger','Food','Travel','Shopping','Bills','Other'],FlowDesk:['Task board','To do','In progress','Done'],QuickServe:['Kitchen queue','Queued','Cooking','Ready','Served'],SupportSync:['Ticket inbox','Billing','Technical','Access','Shipping','Resolved']}[n];
+const labels={QuickServe:'Send order & forecast',FlowDesk:'Add task',FinTrack:'Import expenses',SupportSync:'Route ticket',CodeLens:'Review code',HireIQ:'Compare skills'};
+$('#go').textContent=(labels[n]||'Predict')+' →';
+const inputs=c.fields.map((s,i)=>{
+const label=create('label',s), x=create(typeof c.sample[i]==='string'&&c.kind!=='image'?'textarea':'input','');
+if(c.kind==='image'){x.type='file';x.accept='image/png,image/jpeg'}else{x.value=c.sample[i];if(x.tagName==='INPUT')x.type='number';else x.rows=c.fields.length===1?6:2}
+x.required=true;label.append(x);$('#fields').append(label);return x});
+let rows=JSON.parse(localStorage.getItem(n)||'[]');
+function draw(){
+if(!options)return;
+localStorage.setItem(n,JSON.stringify(rows));$('footer').hidden=false;$('#board').textContent=options[0]+' · '+rows.length;$('#records').replaceChildren();
+rows.forEach(([text,status],i)=>{const a=create('article',''),s=create('select','');s.setAttribute('aria-label','Update '+text);
+for(const value of new Set([status,...options.slice(1)]))s.append(create('option',value));
+s.onchange=()=>{rows[i][1]=s.value;draw()};a.append(create('span',text),s);$('#records').append(a)})}
+draw();$('#reset').onclick=()=>{if(confirm('Remove saved entries?')){rows=[];draw()}};
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('#notes').replaceChildren();const values=inputs.map(x=>x.value);
+ try{if(c.kind==='image'){const f=inputs[0].files[0];if(f.size>2200000)throw Error('Choose an image below 2.2 MB');values[0]=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(f)})}
+ const res=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)}),data=await res.json();
+ if(!res.ok)throw Error(data.detail);
+ $('output').textContent=data.result;data.notes.forEach(s=>$('#notes').append(create('p',s)));rows.unshift(...data.rows);draw()
+ }catch(err){$('output').textContent=err.message}
+}
+</script></html>
